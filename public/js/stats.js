@@ -1,7 +1,7 @@
 // Stats tab: numbers card, win rate, reason and product donuts, trend charts.
 import { state } from "./state.js";
 import { $, esc, money, num, plural, parseDate, dstr, addDays, fmtDate, fmtShort, todayStr } from "./util.js";
-import { isInquiry, isClosedLoss, isAwaitingDebit, feeIn, atRisk } from "./model.js";
+import { isInquiry, isClosedLoss, isAwaitingDebit, feeIn, atRisk, disputedAmount, recoveredEarly } from "./model.js";
 import { inPeriod, periodRange, periodText } from "./period.js";
 
 function computeStats(list) {
@@ -14,7 +14,8 @@ function computeStats(list) {
     else if (c.status === "lost" || c.status === "accepted") { s.lostCount++; s.decided++; }
     // Inquiries have no financial impact: keep them out of every amount.
     if (isInquiry(c)) { if (c.status === "pending") s.inqOpen++; return; }
-    s.disputed += a;
+    s.disputed += disputedAmount(c);
+    s.won += recoveredEarly(c);
     if (c.status === "won") s.won += a;
     else if (isClosedLoss(c)) { s.lostAmt += a; s.fees += feeIn(c); }
     else if (isAwaitingDebit(c)) { s.awaiting += a; s.awaitCount++; }
@@ -241,7 +242,7 @@ function buildBuckets(list) {
   list.forEach(function (c) {
     if (!c.disputeDate) return;
     var i = idx[keyOf(c.disputeDate)];
-    var a = isInquiry(c) ? 0 : num(c.amount);
+    var a = disputedAmount(c);
     total += a;
     if (i != null) { buckets[i].amt += a; buckets[i].n++; }
   });

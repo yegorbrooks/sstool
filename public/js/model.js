@@ -88,6 +88,22 @@ export function isClosedLoss(c) { return !isInquiry(c) && (c.status === "lost" |
 export function isAwaitingDebit(c) { return c.stage === "first" && c.status === "pending"; }
 export function feeIn(c) { return c.feesCharged ? num(c.fee) : 0; }
 
+// The amount originally disputed: the highest amount of any chargeback stage
+// (inquiries are never debited, so their amount does not count).
+export function disputedAmount(c) {
+  if (isInquiry(c)) return 0;
+  var top = num(c.amount);
+  (c.stageLog || []).forEach(function (s) {
+    if (s.stage !== "inquiry" && s.amount != null && s.amount !== "") top = Math.max(top, num(s.amount));
+  });
+  return top;
+}
+// Part of the dispute already recovered because a later stage came in for a lower amount
+// (e.g. chargeback 1,000, pre-arb 600: 400 is won). Counts as won whatever happens next.
+export function recoveredEarly(c) {
+  return Math.max(0, disputedAmount(c) - num(c.amount));
+}
+
 // What we are currently out of pocket for this case.
 export function netLoss(c) {
   if (isAwaitingDebit(c)) return num(c.amount);
