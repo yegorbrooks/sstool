@@ -173,10 +173,20 @@ export function checkFrom(c) {
   if (c.status !== "defended" || !followUpDays(c)) return "";
   return c.dueDate || respondedOn(c);
 }
+// After "Checked, still waiting", the next reminder comes 7 days later, whatever the stage.
+var RECHECK_DAYS = 7;
+function lastChecked(c) {
+  var b = checkFrom(c);
+  return b && c.checkedAt && c.checkedAt > b ? c.checkedAt : "";
+}
+// Days between the start point and the reminder: 45/15 the first time, 7 after a check.
+export function followUpGap(c) {
+  return lastChecked(c) ? RECHECK_DAYS : followUpDays(c);
+}
 export function followUpDate(c) {
   var b = checkFrom(c); if (!b) return "";
-  var base = c.checkedAt && c.checkedAt > b ? c.checkedAt : b;
-  return dstr(addDays(parseDate(base), followUpDays(c)));
+  var last = lastChecked(c);
+  return dstr(addDays(parseDate(last || b), last ? RECHECK_DAYS : followUpDays(c)));
 }
 export function needsStatusCheck(c) {
   var f = followUpDate(c);

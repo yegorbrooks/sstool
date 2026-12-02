@@ -161,7 +161,7 @@ export function openDialog(id) {
         '<label class="f full">Respond by<input id="f_dueDate" type="date" value="' + esc(c.dueDate) + '"' + dis + "></label>" +
         '<label class="f full">Date of status update<input id="f_stepDate" type="date" value="' + todayStr() + '"' + dis + "></label>" +
         (!isNew && needsStatusCheck(c) ? '<div class="explain full" id="checkLive"><strong>Time to check this case.</strong> ' +
-          esc("Check was due " + fmtDate(followUpDate(c)) + " (" + followUpDays(c) + " days after " +
+          esc("Check was due " + fmtDate(followUpDate(c)) + " (" + followUpGap(c) + " days after " +
             (c.checkedAt && c.checkedAt > checkFrom(c) ? "the last check" : c.dueDate ? "the respond-by date" : "our reply") + ").") +
           (ro ? "" : '<br><button class="btn" id="checkedBtn" type="button" style="margin-top:8px">Checked, still waiting</button>') + "</div>" : "") +
       "</div></section></div>" +
