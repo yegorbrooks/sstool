@@ -351,6 +351,7 @@ label.f .invalid { border-color: var(--loss); box-shadow: 0 0 0 1px var(--loss);
   text-align: left; margin: 0 auto; max-width: 1000px; white-space: pre-wrap; overflow-wrap: anywhere;
   font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--surface); padding: 16px; border-radius: 8px;
 }
+.statrecv .rh { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 
 /* ---------- 10. tools: email templates ---------- */
 .tool { max-width: 880px; }

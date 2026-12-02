@@ -37,7 +37,8 @@ export function renderStats() {
     ? '<p class="muted statnote">' + esc("Statistics include " + state.currency + " cases only. Not included: " +
         otherKeys.map(function (k) { return plural(others[k], "case", "cases") + " in " + k; }).join(", ") + ".") + "</p>"
     : "";
-  var card = '<div class="statcard">' + outcomeDonut(s) +
+  var cur = state.cases.filter(function (c) { return c.currency === state.currency; });
+  var card = '<div class="statcard">' + outcomeDonut(s) + receivedList(cur) +
     '<ul class="clegend olegend statextra">' +
       '<li title="' + esc("Disputes: " + money(s.lostAmt + s.awaiting) + ", Fees: " + money(s.fees)) + '"><span class="cl">Net loss, ' + esc(periodText()) + '</span><span class="cp' + (s.netLoss ? " loss" : "") + '">' + esc(money(s.netLoss)) + "</span></li>" +
       '<li><span class="cl">Credited back, still at risk</span><span class="cp wait">' + esc(money(s.atRisk)) + "</span></li>" +
@@ -46,7 +47,6 @@ export function renderStats() {
 
   // Stage moves are dated by when the new stage arrived, not the dispute date,
   // so they use every case in this currency and filter by period themselves.
-  var cur = state.cases.filter(function (c) { return c.currency === state.currency; });
   var charts = '<div class="charts">' +
     winCard(s) +
     chartCard("Dispute reasons", inP, function (c) { return c.reason; }) +
@@ -174,6 +174,25 @@ function movesCard(list) {
           pct + "% of " + esc(r.noun) + " moved on</div>") +
       "</div>";
     }).join("") + "</div></div>";
+}
+
+/* ---------- stage notices received ---------- */
+var RECV = [["inquiry", "Inquiries"], ["first", "First chargebacks"], ["prearb", "Pre-arbitrations"], ["arb", "Arbitrations"]];
+// Each stage a case reached, counted once, when its notice arrived in the selected period.
+function receivedList(list) {
+  var n = { inquiry: 0, first: 0, prearb: 0, arb: 0 };
+  list.forEach(function (c) {
+    var seen = {};
+    stagePath(c).forEach(function (s) {
+      if (seen[s.stage] || !(s.stage in n) || !inRange(s.at)) return;
+      seen[s.stage] = 1; n[s.stage]++;
+    });
+  });
+  return '<ul class="clegend olegend statextra statrecv">' +
+    '<li class="rh"><span class="cl">Received, ' + esc(periodText()) + "</span></li>" +
+    RECV.map(function (x) {
+      return '<li><span class="cl">' + esc(x[1]) + '</span><span class="cp">' + n[x[0]] + "</span></li>";
+    }).join("") + "</ul>";
 }
 
 function winCard(s) {
