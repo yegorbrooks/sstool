@@ -247,7 +247,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .statextra li { grid-template-columns: minmax(0, 1fr) auto; }
 .statextra .cp.loss { color: var(--loss); }
 .statextra .cp.wait { color: var(--wait); }
-.statextra .cp.win { color: var(--win); }
 
 /* trend charts: disputes received + disputed amount */
 .trendrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -327,15 +326,6 @@ label.f .invalid { border-color: var(--loss); box-shadow: 0 0 0 1px var(--loss);
 .doclist .dact { display: flex; gap: 8px; flex-shrink: 0; }
 .doclist .btn { height: 32px; padding: 0 12px; }
 
-/* recoveries */
-.reclist { list-style: none; margin: 0 0 10px; padding: 0; }
-.reclist li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; padding: 8px 0; border-top: 1px solid var(--line-2); }
-.reclist li.muted { display: block; }
-.reclist .btn { height: 38px; padding: 0 12px; }
-.recfoot { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.recfoot .net { font-size: 14px; color: var(--ink-2); }
-.recfoot .net b { color: var(--ink); }
-
 /* "move to next stage" dialog */
 .modal {
   position: fixed; inset: 0; z-index: 90; background: rgba(20, 24, 22, .45);
@@ -407,5 +397,4 @@ label.f .invalid { border-color: var(--loss); box-shadow: 0 0 0 1px var(--loss);
   .docadd { flex-direction: column; align-items: stretch; }
   .doclist li { flex-direction: column; align-items: stretch; }
   .doclist .dact { justify-content: flex-end; }
-  .reclist li { grid-template-columns: 1fr 1fr; }
 }
