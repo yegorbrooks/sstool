@@ -1,7 +1,7 @@
 // Stats tab: numbers card, win rate, reason and product donuts, trend charts.
 import { state } from "./state.js";
 import { $, esc, money, num, plural, parseDate, dstr, addDays, fmtDate, fmtShort, todayStr } from "./util.js";
-import { isInquiry, isClosedLoss, isAwaitingDebit, feeIn, atRisk, disputedAmount, recoveredEarly } from "./model.js";
+import { isInquiry, isClosedLoss, isAwaitingDebit, feeIn, atRisk, disputedAmount, recoveredEarly, finalLoss, wonOnClose } from "./model.js";
 import { inPeriod, periodRange, periodText } from "./period.js";
 
 function computeStats(list) {
