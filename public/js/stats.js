@@ -1,12 +1,12 @@
 // Stats tab: numbers card, win rate, reason and product donuts, trend charts.
 import { state } from "./state.js";
 import { $, esc, money, num, plural, parseDate, dstr, addDays, fmtDate, fmtShort, todayStr } from "./util.js";
-import { isInquiry, isClosedLoss, isAwaitingDebit, feeIn, atRisk, disputedAmount, recoveredEarly } from "./model.js";
+import { isInquiry, isClosedLoss, isAwaitingDebit, feeIn, atRisk, disputedAmount, recoveredEarly, recoveredAgainstLoss } from "./model.js";
 import { inPeriod, periodRange, periodText } from "./period.js";
 
 function computeStats(list) {
   var s = { count: list.length, disputed: 0, won: 0, wonCount: 0, lostAmt: 0, fees: 0, lostCount: 0,
-            awaiting: 0, awaitCount: 0, atRisk: 0, reviewAmt: 0, reviewCount: 0, decided: 0, inqOpen: 0 };
+            awaiting: 0, awaitCount: 0, recovered: 0, recAmt: 0, atRisk: 0, reviewAmt: 0, reviewCount: 0, decided: 0, inqOpen: 0 };
   list.forEach(function (c) {
     var a = num(c.amount);
     // Win rate counts every closed case, inquiries included.
@@ -16,9 +16,12 @@ function computeStats(list) {
     if (isInquiry(c)) { if (c.status === "pending") s.inqOpen++; return; }
     s.disputed += disputedAmount(c);
     s.won += recoveredEarly(c);
+     // Refunds kept or client recharges lower the loss: first the disputed amount, then the fees.
+    var r = recoveredAgainstLoss(c), ra = Math.min(r, a);
+    s.recovered += r; s.recAmt += ra;
     if (c.status === "won") s.won += a;
-    else if (isClosedLoss(c)) { s.lostAmt += a; s.fees += feeIn(c); }
-    else if (isAwaitingDebit(c)) { s.awaiting += a; s.awaitCount++; }
+    else if (isClosedLoss(c)) { s.lostAmt += a - ra; s.fees += feeIn(c) - (r - ra); }
+    else if (isAwaitingDebit(c)) { s.awaiting += a - ra; s.awaitCount++; }
     else { s.reviewAmt += a; s.reviewCount++; s.atRisk += atRisk(c); }
   });
   s.netLoss = s.lostAmt + s.fees + s.awaiting;
@@ -41,7 +44,8 @@ export function renderStats() {
   var cur = state.cases.filter(function (c) { return c.currency === state.currency; });
   var card = '<div class="statcard">' + outcomeDonut(s) + receivedList(cur) +
     '<ul class="clegend olegend statextra">' +
-      '<li title="' + esc("Disputes: " + money(s.lostAmt + s.awaiting) + ", Fees: " + money(s.fees)) + '"><span class="cl">Net loss, ' + esc(periodText()) + '</span><span class="cp' + (s.netLoss ? " loss" : "") + '">' + esc(money(s.netLoss)) + "</span></li>" +
+            '<li title="' + esc("Disputes: " + money(s.lostAmt + s.awaiting) + ", Fees: " + money(s.fees) + (s.recovered ? ", after " + money(s.recovered) + " recovered" : "")) + '"><span class="cl">Net loss, ' + esc(periodText()) + '</span><span class="cp' + (s.netLoss ? " loss" : "") + '">' + esc(money(s.netLoss)) + "</span></li>" +
+      (s.recovered ? '<li><span class="cl">Recovered by refund or recharge</span><span class="cp win">' + esc(money(s.recovered)) + "</span></li>" : "") +
       '<li><span class="cl">Credited back, still at risk</span><span class="cp wait">' + esc(money(s.atRisk)) + "</span></li>" +
       (s.inqOpen ? '<li title="Inquiries are not debited, so they are left out of all amounts."><span class="cl">Open inquiries, no debit</span><span class="cp">' + esc(plural(s.inqOpen, "case", "cases")) + "</span></li>" : "") +
     "</ul>" + note + "</div>";
@@ -61,11 +65,12 @@ export function renderStats() {
 
 // Default face of the numbers card: disputed amount split by outcome.
 function outcomeDonut(s) {
-  var segs = [
+    var segs = [
     { label: "Won", n: s.won, color: "var(--win)", op: 1 },
+    { label: "Recovered", n: s.recAmt, color: "var(--c3)", op: 1 },
     { label: "Lost or accepted", n: s.lostAmt, color: "var(--loss)", op: 1 },
     { label: "Pending", n: s.awaiting + s.reviewAmt, color: "var(--wait)", op: 1 }
-  ];
+  ].filter(function (x) { return x.label !== "Recovered" || x.n > 0; });
   var total = segs.reduce(function (t, x) { return t + x.n; }, 0);
   var R = 48, C = 2 * Math.PI * R, off = 0;
   var arcs = total > 0 ? segs.map(function (x) {

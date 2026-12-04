@@ -41,6 +41,8 @@ function stampAuthor(body, old, user) {
   body.history = kept.concat(sent.slice(kept.length).map((h) => Object.assign({}, h, { by: user })));
   const oldDocs = new Map(((old && old.docs) || []).map((d) => [d.id, d]));
   body.docs = (body.docs || []).map((d) => Object.assign({}, d, { by: oldDocs.has(d.id) ? oldDocs.get(d.id).by : user }));
+    const oldRecs = new Map(((old && old.recoveries) || []).map((r) => [r.id, r]));
+  body.recoveries = (Array.isArray(body.recoveries) ? body.recoveries : []).map((r) => Object.assign({}, r, { by: oldRecs.has(r.id) ? oldRecs.get(r.id).by : user }));
   body.createdBy = old ? old.createdBy || "" : user;
   body.updatedBy = user;
   body.updatedAt = Date.now();

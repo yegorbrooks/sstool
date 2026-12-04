@@ -104,11 +104,25 @@ export function recoveredEarly(c) {
   return Math.max(0, disputedAmount(c) - num(c.amount));
 }
 
-// What we are currently out of pocket for this case.
-export function netLoss(c) {
+// Money got back outside the dispute.
+export var RECOVERY_TYPES = { refund: "Internal refund", recharge: "Client recharged" };
+export function recoveryLabel(t) { return RECOVERY_TYPES[t] || t; }
+export function recoveredTotal(c) {
+  return (c.recoveries || []).reduce(function (t, r) { return t + num(r.amount); }, 0);
+}
+// What the dispute itself costs us before any recovery.
+export function grossLoss(c) {
   if (isAwaitingDebit(c)) return num(c.amount);
   if (isClosedLoss(c)) return num(c.amount) + feeIn(c);
   return 0;
+}
+// The part of the recoveries that offsets a loss (never more than the loss itself).
+export function recoveredAgainstLoss(c) {
+  return Math.min(recoveredTotal(c), grossLoss(c));
+}
+// What we are currently out of pocket for this case.
+export function netLoss(c) {
+  return grossLoss(c) - recoveredAgainstLoss(c);
 }
 // Amount credited back (or not yet re-debited) that could still be reversed.
 export function atRisk(c) {
@@ -140,6 +154,7 @@ export function norm(c) {
   o.transactionDate = o.transactionDate || "";
   if (!Array.isArray(o.history)) o.history = [];
   o.docs = Array.isArray(o.docs) ? o.docs : [];
+  o.recoveries = Array.isArray(o.recoveries) ? o.recoveries : [];
   // One entry per stage the case has been through: when that stage's notice arrived and its deadline.
   if (!Array.isArray(o.stageLog) || !o.stageLog.length) {
     var rec = "";
