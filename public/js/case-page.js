@@ -559,7 +559,7 @@ export function openDialog(id) {
       if (e && e.status === 409) showConflict();
       else if (e && e.status === 401) fail(e.message);
     });
-  };
+  }
   if ($("delBtn")) $("delBtn").onclick = function () {
     if (!$("delBtn").dataset.sure) {
       $("delBtn").dataset.sure = "1"; $("delBtn").textContent = "Click again to delete"; return;
