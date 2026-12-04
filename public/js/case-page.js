@@ -2,7 +2,7 @@
 import { state, app } from "./state.js";
 import { $, esc, opts, num, money, toast, uid, todayStr, parseDate, dstr, addDays, fmtDate, fmtSize, whenStr, personName, byHtml, crmLink } from "./util.js";
 import { NETWORKS, SOURCES, DEFAULT_VISA_REASON, defaultReason, reasonOptions, productOpts, currencyOpts } from "./codes.js";
-import { STATUSES, STATUS_BY_STAGE, RECOVERY_TYPES, recoveryLabel, netLoss, recoveredAgainstLoss, stagesFor, laterStages, stageLabel, statusLabel, norm, needsStatusCheck, followUpDate, followUpDays, checkFrom } from "./model.js";
+import { STATUSES, STATUS_BY_STAGE, stagesFor, laterStages, stageLabel, statusLabel, norm, needsStatusCheck, followUpDate, followUpDays, checkFrom } from "./model.js";
 import { inPeriod } from "./period.js";
 import { savePrefs } from "./prefs.js";
 import { saveCase, removeCase, loadCases, uploadFile, deleteFile } from "./api.js";
@@ -83,17 +83,6 @@ function editLog(a, b) {
   (a.docs || []).forEach(function (d) { had[d.id] = 1; });
   (b.docs || []).forEach(function (d) { has[d.id] = 1; if (!had[d.id]) out.push("Document added: " + d.name); });
   (a.docs || []).forEach(function (d) { if (!has[d.id]) out.push("Document removed: " + d.name); });
-   var oldRec = {}, newRec = {};
-  function recText(r, cur) { return recoveryLabel(r.type) + " " + money(num(r.amount), cur) + " on " + fmtDate(r.date); }
-  (a.recoveries || []).forEach(function (r) { oldRec[r.id] = r; });
-  (b.recoveries || []).forEach(function (r) {
-    newRec[r.id] = 1;
-    var o = oldRec[r.id];
-    if (!o) out.push("Recovery added: " + recText(r, b.currency));
-    else if (o.type !== r.type || num(o.amount) !== num(r.amount) || o.date !== r.date)
-      out.push("Recovery changed from " + recText(o, a.currency) + " to " + recText(r, b.currency));
-  });
-  (a.recoveries || []).forEach(function (r) { if (!newRec[r.id]) out.push("Recovery removed: " + recText(r, a.currency)); });
   return out;
 }
 function whoLine(c) {
@@ -147,10 +136,6 @@ export function openDialog(id) {
         '<label class="f">Dispute fees<input id="f_fee" type="number" step="0.01" min="0" inputmode="decimal" value="' + esc(c.fee) + '"' + dis + "></label>" +
         '<label class="chk chk-end"><input id="f_feesCharged" type="checkbox"' + (c.feesCharged ? " checked" : "") + dis + "> Dispute fees were charged to us</label>" +
       "</div></section>" +
-      '<section class="sec" id="recSec"><h4>Recovered</h4>' +
-        '<ul class="reclist" id="recList"></ul>' +
-        '<div class="recfoot">' + (ro ? "" : '<button class="btn" type="button" id="recAdd">Add recovery</button>') +
-          '<span class="net" id="recNet"></span></div></section>' +
       '<section class="sec" id="docSec"><h4>Documents <span class="muted" id="docCount"></span></h4>' +
         (ro ? "" : '<div class="docadd">' +
           '<input type="file" id="f_docFile" multiple hidden>' +
@@ -268,62 +253,6 @@ export function openDialog(id) {
   recvLabel();
   refreshAmexBits();
 
-    /* ---------- recoveries: internal refund kept or client recharged ---------- */
-  var recs = (c.recoveries || []).map(function (r) { return Object.assign({}, r); });
-  function recTypeOpts(sel) {
-    return Object.keys(RECOVERY_TYPES).map(function (k) {
-      return '<option value="' + k + '"' + (k === sel ? " selected" : "") + ">" + esc(RECOVERY_TYPES[k]) + "</option>";
-    }).join("");
-  }
-  // Copy what was typed in the rows back into recs.
-  function readRecs() {
-    recs.forEach(function (r, i) {
-      if (!$("r_type" + i)) return;
-      r.type = $("r_type" + i).value; r.amount = $("r_amount" + i).value; r.date = $("r_date" + i).value;
-    });
-  }
-  // Net loss as the form stands now, so the effect of a recovery shows straight away.
-  function refreshRecNet() {
-    if (!alive()) return;
-    readRecs();
-    var tmp = { stage: isNew ? $("f_stage").value : c.stage, status: $("f_status").value, amount: num($("f_amount").value),
-      fee: num($("f_fee").value), feesCharged: $("f_feesCharged").checked, recoveries: recs };
-    if (tmp.stage === "arb" && tmp.status === "lost") tmp.feesCharged = true;
-    var cur = $("f_currency").value, got = recoveredAgainstLoss(tmp);
-    $("recNet").innerHTML = recs.length
-      ? "Net loss <b>" + esc(money(netLoss(tmp), cur)) + "</b>" + (got ? " after " + esc(money(got, cur)) + " recovered" : "")
-      : "";
-  }
-  function renderRecs() {
-    if (!alive()) return;
-    $("recSec").hidden = (isNew ? $("f_stage").value : c.stage) === "inquiry" && !recs.length;
-    $("recList").innerHTML = recs.length ? recs.map(function (r, i) {
-      return "<li>" +
-        '<label class="f">Type<select id="r_type' + i + '"' + dis + ">" + recTypeOpts(r.type) + "</select></label>" +
-        '<label class="f">Amount (<span class="rcur"></span>)<input id="r_amount' + i + '" type="number" step="0.01" min="0" inputmode="decimal" value="' + esc(r.amount) + '"' + dis + "></label>" +
-        '<label class="f">Date<input id="r_date' + i + '" type="date" value="' + esc(r.date) + '"' + dis + "></label>" +
-        (ro ? "<span></span>" : '<button class="btn danger" type="button" data-rrm="' + i + '">Remove</button>') + "</li>";
-    }).join("") : '<li class="muted">None.</li>';
-    Array.prototype.forEach.call($("recList").querySelectorAll(".rcur"), function (el) { el.textContent = $("f_currency").value; });
-    Array.prototype.forEach.call($("recList").querySelectorAll("input, select"), function (el) {
-      el.addEventListener("input", refreshRecNet); el.addEventListener("change", refreshRecNet);
-    });
-    Array.prototype.forEach.call($("recList").querySelectorAll("[data-rrm]"), function (b) {
-      b.onclick = function () { readRecs(); recs.splice(+b.getAttribute("data-rrm"), 1); renderRecs(); };
-    });
-    refreshRecNet();
-  }
-  if ($("recAdd")) $("recAdd").onclick = function () {
-    readRecs();
-    recs.push({ id: uid(), type: "refund", amount: "", date: todayStr() });
-    renderRecs();
-    $("r_amount" + (recs.length - 1)).focus();
-  };
-  ["f_amount", "f_fee", "f_feesCharged", "f_status", "f_stage", "f_currency"].forEach(function (id) {
-    $(id).addEventListener("change", renderRecs); $(id).addEventListener("input", refreshRecNet);
-  });
-  renderRecs();
-
   /* ---------- documents ---------- */
   var docs = (c.docs || []).slice(), addedIds = [], removedIds = [];
   function dropAsset(id) { deleteFile(id).catch(function () {}); }
@@ -393,11 +322,6 @@ export function openDialog(id) {
     }
     if ($("f_amount").value === "" || num($("f_amount").value) <= 0) { fail("Enter the disputed amount."); return null; }
     if (!$("f_disputeDate").value) { fail("Enter the date the dispute was raised."); return null; }
-    readRecs();
-    for (var ri = 0; ri < recs.length; ri++) {
-      if (num(recs[ri].amount) <= 0) { fail("Enter the recovered amount."); $("r_amount" + ri).focus(); return null; }
-      if (!recs[ri].date) { fail("Enter the date of the recovery."); $("r_date" + ri).focus(); return null; }
-    }
     if ($("f_travelFrom").value && $("f_travelTo").value && $("f_travelTo").value < $("f_travelFrom").value) { fail("Travel end cannot be before travel start."); return null; }
     // An existing case never changes stage here (that is what "Move to …" is for).
     var stage = isNew ? $("f_stage").value : c.stage, status = $("f_status").value;
@@ -455,7 +379,6 @@ export function openDialog(id) {
       history: history,
       stageLog: stageLog,
       docs: docs.slice(),
-            recoveries: recs.map(function (r) { return { id: r.id || uid(), type: r.type, amount: num(r.amount), date: r.date, by: r.by || "" }; }),
       createdAt: c.createdAt || Date.now(),
       checkedAt: c.checkedAt || ""
     };

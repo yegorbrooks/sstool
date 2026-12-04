@@ -1,7 +1,7 @@
 // Tools tab: email templates filled from a case, opened in the Gmail composer.
 import { state } from "./state.js";
 import { $, esc, toast, money, num, fmtDate } from "./util.js";
-import { feeIn, netLoss, isClosedLoss, stageLabel, statusLabel, pastCaseNos } from "./model.js";
+import { feeIn, stageLabel, statusLabel, pastCaseNos } from "./model.js";
 
 var EMAIL_CC = "bruce@flyluxury.com, cooper@flyluxury.com";
 // Placeholders filled from the case: {saleId} {pnr} {caseNo} {amount} {lost} {product} {reason} {network} {stage} {dueDate}
@@ -28,7 +28,7 @@ function emailMoney(n, cur) {
 function emailVals(c) {
   if (!c) return {};
   return { saleId: c.saleId, pnr: c.pnr, caseNo: c.caseNo, product: c.product, reason: c.reason, network: c.network,
-    amount: emailMoney(num(c.amount), c.currency), lost: emailMoney(isClosedLoss(c) ? netLoss(c) : num(c.amount) + feeIn(c), c.currency),
+    amount: emailMoney(num(c.amount), c.currency), lost: emailMoney(num(c.amount) + feeIn(c), c.currency),
     stage: stageLabel(c.stage, c.network), dueDate: fmtDate(c.dueDate) };
 }
 // Anything without a value becomes a blank line to fill in by hand.
