@@ -379,6 +379,8 @@ export function openDialog(id) {
       history: history,
       stageLog: stageLog,
       docs: docs.slice(),
+            // Kept only while the case stays Lost/Accepted; set in the "Final loss" dialog.
+      finalLoss: (status === "lost" || status === "accepted") && c.finalLoss != null ? c.finalLoss : "",
       createdAt: c.createdAt || Date.now(),
       checkedAt: c.checkedAt || ""
     };
@@ -494,9 +496,54 @@ export function openDialog(id) {
     state.leaveGuard = null;
     close();
   };
+    /* ---------- "Final loss" dialog when a case is closed against us ---------- */
+  // Internal refund kept or client recharged: the loss can be lower than the disputed amount.
+  function askFinalLoss(rec, done) {
+    var amt = num(rec.amount), cur = rec.currency;
+    var m = document.createElement("div");
+    m.className = "modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-labelledby", "flTitle");
+    m.innerHTML = '<div class="dlg modalbox"><h3 id="flTitle">Final loss, case ' + esc(rec.caseNo) + "</h3>" +
+      '<div class="grid"><label class="f full">Final loss (' + esc(cur) + ')<input id="fl_amount" type="number" step="0.01" min="0" max="' + amt + '" inputmode="decimal" value="' + esc(rec.finalLoss !== "" ? rec.finalLoss : amt) + '"></label></div>' +
+      '<p class="muted" id="fl_won"></p><div class="err" id="fl_err" role="alert"></div>' +
+      '<div class="dlg-actions"><span class="spacer"></span><button class="btn" type="button" id="fl_cancel">Cancel</button>' +
+        '<button class="btn primary" type="button" id="fl_ok">Save</button></div></div>';
+    document.body.appendChild(m);
+    function closeFl() {
+      m.remove(); document.removeEventListener("keydown", key);
+      if (state.closeModal === closeFl) state.closeModal = null;
+    }
+    function key(e) { if (e.key === "Escape") closeFl(); }
+    document.addEventListener("keydown", key);
+    state.closeModal = closeFl;
+    function showWon() {
+      var v = num($("fl_amount").value);
+      $("fl_won").textContent = "Disputed " + money(amt, cur) + (v >= 0 && v < amt ? " \u00b7 Won " + money(amt - v, cur) : "");
+    }
+    $("fl_amount").oninput = showWon; showWon();
+    $("fl_amount").select();
+    $("fl_cancel").onclick = closeFl;
+    $("fl_ok").onclick = function () {
+      var raw = $("fl_amount").value, v = num(raw);
+      if (raw === "" || v < 0) { $("fl_err").textContent = "Enter the final loss."; return; }
+      if (v > amt) { $("fl_err").textContent = "Final loss cannot be more than the disputed amount."; return; }
+      var prev = rec.finalLoss === "" ? amt : num(rec.finalLoss);
+      rec.finalLoss = v;
+      if (v !== prev || v < amt) rec.history.push({ at: $("f_stepDate").value || todayStr(), stage: rec.stage,
+        text: "Final loss " + money(v, cur) + (v < amt ? ", " + money(amt - v, cur) + " counted as won" : "") + "." });
+      closeFl();
+      done();
+    };
+  }
+
   if ($("saveBtn")) $("saveBtn").onclick = function () {
     if (uploading > 0 || saving) return;
     var rec = collect(); if (!rec) return;
+    // Closing the case as Lost/Accepted: ask for the final loss first.
+    var closing = (rec.status === "lost" || rec.status === "accepted") && (isNew || rec.status !== c.status);
+    if (closing) askFinalLoss(rec, function () { doSave(rec); });
+    else doSave(rec);
+  };
+  function doSave(rec) {
     saving = true; setBusy();
     saveCase(rec).then(function () {
       saving = false;

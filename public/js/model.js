@@ -104,10 +104,20 @@ export function recoveredEarly(c) {
   return Math.max(0, disputedAmount(c) - num(c.amount));
 }
 
+// Closed as Lost/Accepted: the final loss can be set lower than the disputed amount
+// (internal refund kept, client agreed to be recharged). The difference counts as won.
+export function finalLoss(c) {
+  if (!isClosedLoss(c)) return 0;
+  var a = num(c.amount);
+  if (c.finalLoss == null || c.finalLoss === "") return a;
+  return Math.min(a, Math.max(0, num(c.finalLoss)));
+}
+export function wonOnClose(c) { return isClosedLoss(c) ? num(c.amount) - finalLoss(c) : 0; }
+
 // What we are currently out of pocket for this case.
 export function netLoss(c) {
   if (isAwaitingDebit(c)) return num(c.amount);
-  if (isClosedLoss(c)) return num(c.amount) + feeIn(c);
+  if (isClosedLoss(c)) return finalLoss(c) + feeIn(c);
   return 0;
 }
 // Amount credited back (or not yet re-debited) that could still be reversed.

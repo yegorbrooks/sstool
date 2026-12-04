@@ -17,7 +17,7 @@ function computeStats(list) {
     s.disputed += disputedAmount(c);
     s.won += recoveredEarly(c);
     if (c.status === "won") s.won += a;
-    else if (isClosedLoss(c)) { s.lostAmt += a; s.fees += feeIn(c); }
+    else if (isClosedLoss(c)) { s.lostAmt += finalLoss(c); s.won += wonOnClose(c); s.fees += feeIn(c); }
     else if (isAwaitingDebit(c)) { s.awaiting += a; s.awaitCount++; }
     else { s.reviewAmt += a; s.reviewCount++; s.atRisk += atRisk(c); }
   });
