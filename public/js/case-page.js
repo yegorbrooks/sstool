@@ -2,7 +2,7 @@
 import { state, app } from "./state.js";
 import { $, esc, opts, num, money, toast, uid, todayStr, parseDate, dstr, addDays, fmtDate, fmtSize, whenStr, personName, byHtml, crmLink } from "./util.js";
 import { NETWORKS, SOURCES, DEFAULT_VISA_REASON, defaultReason, reasonOptions, productOpts, currencyOpts } from "./codes.js";
-import { STATUSES, STATUS_BY_STAGE, stagesFor, laterStages, stageLabel, statusLabel, norm, needsStatusCheck, followUpDate, followUpDays, checkFrom } from "./model.js";
+import { STATUSES, STATUS_BY_STAGE, stagesFor, laterStages, stageLabel, statusLabel, norm, needsStatusCheck, followUpDate, followUpGap, checkFrom } from "./model.js";
 import { inPeriod } from "./period.js";
 import { savePrefs } from "./prefs.js";
 import { saveCase, removeCase, loadCases, uploadFile, deleteFile } from "./api.js";
